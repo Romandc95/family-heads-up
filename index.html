@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Family Heads Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, playful party game for a family get-together
+   IDEA: a giant playing card held up to your forehead
+   PICTURE: the card itself fills the screen during play
+   COLOUR and TYPE: deep teal table felt, hot coral card, sunny yellow accent; Lilita One + Nunito
+   LAYOUT: setup screen → full-screen card with tap zones → results list */
+:root{color-scheme:light dark;--felt:light-dark(#0f6e6a,#073b3a);--ink:#fff;--card:#ff5a4e;--card2:#e03d33;--sun:#ffd23f;--ok:#22c55e;--pass:#f59e0b;--paper:light-dark(#fff,#0e2524);--pink:light-dark(#1b1b1b,#f2f2f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--felt);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,.big{font-family:"Lilita One",Impact,sans-serif;font-weight:400;letter-spacing:.5px;line-height:1.05;margin:0}
+.screen{display:none;min-height:100vh;min-height:100dvh}.screen.on{display:flex}
+#setup{flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px 18px}
+.deck{position:relative;width:min(300px,70vw);aspect-ratio:3/2;margin-bottom:6px}
+.deck i{position:absolute;inset:0;border-radius:22px;background:var(--card2);box-shadow:0 10px 30px #0005}
+.deck i:nth-child(1){transform:rotate(-9deg) translate(-14px,6px);background:var(--sun)}
+.deck i:nth-child(2){transform:rotate(6deg) translate(12px,2px);background:#4fc3f7}
+.deck i:nth-child(3){background:linear-gradient(160deg,var(--card),var(--card2));display:grid;place-items:center;border:5px solid #fff}
+.deck i:nth-child(3) span{font:400 clamp(30px,8vw,44px)/1 "Lilita One",sans-serif;text-align:center;text-shadow:0 3px 0 #0003}
+#setup h1{font-size:clamp(34px,8vw,52px);text-align:center;text-wrap:balance}
+.sub{margin:-12px 0 0;opacity:.85;text-align:center}
+.panel{background:#ffffff14;border:1px solid #ffffff2a;border-radius:18px;padding:16px;width:min(460px,100%);display:grid;gap:14px}
+label{display:grid;gap:6px;font-weight:800}
+select{font:700 16px Nunito,sans-serif;min-height:48px;border-radius:12px;border:0;padding:0 12px;background:#fff;color:#123}
+.seg{display:flex;gap:8px}.seg button{flex:1}
+button{font:800 16px Nunito,sans-serif;min-height:48px;border-radius:12px;border:0;cursor:pointer;background:#ffffff22;color:#fff}
+button[aria-pressed=true]{background:var(--sun);color:#3a2a00}
+button:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.go{background:var(--sun);color:#3a2a00;font:400 28px "Lilita One",sans-serif;min-height:64px;width:min(460px,100%);border-radius:18px;box-shadow:0 6px 0 #c79a00}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 #c79a00}
+.how{font-size:14px;opacity:.85;width:min(460px,100%);margin:0}
+.how b{color:var(--sun)}
+.count{font-size:14px;opacity:.8}
+/* play */
+#play{position:fixed;inset:0;flex-direction:column;background:linear-gradient(160deg,var(--card),var(--card2));transition:background .15s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#play.hit{background:var(--ok)}#play.skip{background:var(--pass)}
+.zone{flex:1;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,sans-serif;opacity:.7;color:#fff;background:none;border-radius:0;width:100%}
+.zone.top{align-items:flex-start;padding-top:max(14px,env(safe-area-inset-top))}
+.zone.bot{align-items:flex-end;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.mid{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:0 5vw}
+#word{font-size:clamp(40px,12vw,120px);text-align:center;text-wrap:balance;text-shadow:0 4px 0 #0003;overflow-wrap:anywhere}
+.hud{position:absolute;top:max(10px,env(safe-area-inset-top));inset-inline:16px;display:flex;justify-content:space-between;pointer-events:none;font:400 clamp(26px,5vw,40px) "Lilita One",sans-serif}
+.quit{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));inset-inline-start:12px;min-height:44px;padding:0 14px;font-size:14px;background:#0003;z-index:2}
+#timer.low{color:var(--sun);animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.15)}}
+#ready{position:fixed;inset:0;background:var(--felt);place-items:center;text-align:center;padding:24px;z-index:5}
+#ready.on{display:grid}#ready .big{font-size:clamp(90px,25vw,200px);color:var(--sun)}
+#ready p{font-size:18px;max-width:30ch;margin:8px auto 0}
+/* results */
+#done{flex-direction:column;align-items:center;gap:16px;padding:28px 18px 40px}
+#done h2{font-size:clamp(36px,9vw,52px);text-align:center}
+.score{font:400 clamp(64px,18vw,110px)/1 "Lilita One",sans-serif;color:var(--sun)}
+.list{list-style:none;margin:0;padding:0;width:min(460px,100%);display:grid;gap:6px}
+.list li{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;background:#ffffff14;font-weight:800}
+.list li.y span:last-child{color:#86efac}.list li.n{opacity:.7}.list li.n span:last-child{color:#fcd34d}
+.row{display:flex;gap:10px;width:min(460px,100%)}.row>*{flex:1}
+@media (orientation:landscape) and (max-height:500px){#setup{gap:12px;padding:14px}.deck{display:none}}
+@media (prefers-reduced-motion:reduce){#timer.low{animation:none}#play{transition:none}}
+</style></head><body>
+
+<section id="setup" class="screen on">
+  <div class="deck" aria-hidden="true"><i></i><i></i><i><span>Who am I?</span></i></div>
+  <h1>Family Heads Up</h1>
+  <p class="sub">Guess the relative on your forehead.</p>
+  <div class="panel">
+    <label for="fam">Deck
+      <select id="fam"><option value="">Everyone</option></select>
+    </label>
+    <div><div style="font-weight:800;margin-bottom:6px">Round length</div>
+      <div class="seg" id="len"><button data-s="30">30s</button><button data-s="60" aria-pressed="true">60s</button><button data-s="90">90s</button></div>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="count" id="tiltSt">Tilt turns on when you tap Start</div>
+  </div>
+  <button class="go" id="start">Start round</button>
+  <p class="how">Hold the phone to your forehead, screen facing your friends. They describe the person, you guess. <b>Tip the phone forward</b> (screen to the floor) when you get it right, <b>tip it back</b> (screen to the ceiling) to pass. Tapping the bottom or top half works too. On a keyboard: ↓ or Space for correct, ↑ to pass.</p>
+</section>
+
+<div id="ready" class="screen"><div><div class="big" id="cd">3</div><p>Put the phone on your forehead!</p></div></div>
+
+<section id="play" class="screen" aria-live="polite">
+  <div class="hud"><span id="timer">60</span><span id="pts">0</span></div>
+  <button class="zone top" id="passBtn" aria-label="Pass">▲ tap to pass</button>
+  <button class="zone bot" id="hitBtn" aria-label="Correct">tap if correct ▼</button>
+  <div class="mid"><div class="big" id="word"></div></div>
+  <button class="quit" id="quit">End</button>
+</section>
+
+<section id="done" class="screen">
+  <h2>Time's up!</h2>
+  <div class="score" id="final">0</div>
+  <ul class="list" id="res"></ul>
+  <div class="row"><button class="go" id="again">Play again</button></div>
+  <button id="menu">Change deck</button>
+</section>
+
+<script>
+{
+const NAMES=["Dalton Baker","Justine Baker","Florence Baker","Bennett Baker","Darren Baker","Denell Baker","Dawson Baker","Jenna Baker","Rhett Baker","Dencel Baker","Aria Baker","Dylan Baker","Rebecca Baker","Kherington Baker","Brody Baker","Harper Baker","Peg Baker","Brenton Beagley","Trudy Beagley","Chris Beagley","Becki Beagley","Craig Beagley","Renee Beagley","James Beagley","Isla Beagley","Ben Beagley","Gail Beagley","Jeff Beagley","Marci Beagley","Joshua Beagley","Natalie Beagley","Lucas Beagley","Harrison Beagley","Liam Beagley","Kurt Beagley","Jada Beagley","Laina Beagley","Brian Berends","Wendy Berends","Dale Berends","Amanda Berends","Kyla Berends","Jayce Berends","Trey Berends","Ava Berends","Darrel Berends","Joella Berends","Susan Berends","Warren Berends","Candace Berends","Tyce Berends","Nyah Berends","Ryder Berends","Cade Berends","Jason Boyd","Kristi Boyd","Zoey Boyd","Louann Boyd","Lee Briggs","Heather Briggs","Eddie Briggs","Michael Briggs","Claire Briggs","Rhonda Briggs","Byron Broadie","Olivia Broadie","Lily Broadie","Weston Broadie","Ivy Broadie","Dan Broadie","Beth Broadie","Toby Broadie","Rita Broadie","Clint Cepica","Shelby Cepica","Craig Cepica","Debbie Cepica","Matt Cepica","Gayle Cepica","Hank Cepica","Luke Cepica","Kayla Cepica","Ramona Cepica","Russ Cepica","Kristen Cepica","Alexa Cepica","Austin Conley","Kimberly Conley","Charlie Conley","Kye Conley","Kendall Conley","Ben Conley","Kelli Conley","Daniel Conley","Cara Conley","Thomas Morris","Kathy Conley","Melinda Conley","Tanner Conley","Brooke Conley","Amelia Conley","Milan Conley","Matilda Conley","A.J. Crone","Summer Crone","Lucas Crone","Mason Crone","Carolyn Crone","Carter Crone","Emma Crone","Chris Crone","Sunday Crone","Dallas Crone","Dana Crone","Matthew Crone","Russell Crone","Joseph Crone","Dean Crone","Cherri Crone","Duke Crone","Faith Crone","Capri Crone","Brogan Crone","Romy Crone","Erik Crone","Jeana Crone","Tucker Crone","Gabe Crone","Michaela Crone","Grifﬁn Crone","Vivian Crone","Garett Crone","Jaime Crone","Gary Crone","Stacie Crone","Grayson Crone","Chloie Crone","Easton Crone","Camden Crone","Jason Crone","Angi Crone","Mark Crone","Angie Crone","Patricia Crone","Roman Crone","Avery Crone","Shane Crone","Aleta Cunningham","Alex Cunningham","Emily Cunningham","Cody Cunningham","Jax Cunningham","Brianna Cunningham","Dixie Cunningham","Bob Cunningham","Sonja Cunningham","Daniel Cunningham","Braden Cunningham","Madeline Cunningham","Rose Cunningham","Samuel Cunningham","Alice Cunningham","Camron Cunningham","Chris Cunningham","Betsie Cunningham","Colton Cunningham","Nicole Cunningham","Jaxson Cunningham","Abigail Cunningham","Dean Cunningham","Krysten Cunningham","Adrianna Cunningham","Leah Cunningham","Gage Cunningham","Denver Cunningham","Hope Cunningham","Georgia Cunningham","Adelaide Cunningham","Wells Cunningham","Gary Cunningham","Alicia Cunningham","Parker Cunningham","Makenna Cunningham","Chase Cunningham","Charles Cunningham","Joseph Cunningham","Alexis Cunningham","Kevin Cunningham","Melissa Cunningham","Marcus Cunningham","Lexie Cunningham","Turner Cunningham","Marvin Cunningham","Paula Cunningham","Tami Cunningham","Van Cunningham","Ashley Cunningham","Russell Cunningham","Paula Curl","Rick Dotson","Keli Dotson","Annistyn Duncan","Eric Duncan","Evan Duncan","Rachel Duncan","Owen Duncan","Rhett Duncan","Gavin Duncan","Ivan Duncan","Lori Duncan","Mikale Duncan","Tessa Duncan","Violet Duncan","Peter Duncan","David Dunlap","LaRae Dunlap","Rose Dunlap","James Dunlap","Jessica Dunlap","Iris Dunlap","Briar Dunlap","Jim Dunlap","Twyla Dunlap","Patti Dunlap","Ben Edwards","Alyssa Edwards","Blair Edwards","Taylor Edwards","Adalyn Edwards","Caroline Edwards","Madden Edwards","Eloise Edwards","Bo Edwards","Taya Edwards","Claire Edwards","Allie Edwards","Ella Edwards","Brad Edwards","Rick Edwards","Brett Edwards","Meagan Edwards","Kendra Edwards","Elaina Edwards","Hailey Edwards","Brian Edwards","Stephanie Edwards","Justin Mitchell","Blake Edwards","Carol Edwards","Clyde Edwards","Dale Edwards","Nina Edwards","Gene Edwards","Connie Edwards","Janet Edwards","K’lynn Edwards","Olivia Edwards","Nancy Edwards","Peggy Edwards","Robert Edwards","Michelle Edwards","Scott Edwards","Dori Edwards","Jennie Edwards","A.J. Eells","Kelsey Eells","James Eells","Michael Eells","Allyson Eells","Brett Eells","Rachel Eells","Berlyn Eells","Carson Eells","Blake Eells","Corwin Eells","Sherri Eells","Dakota Eells","Kate Eells","Nash Eells","Nolan Eells","Walker Eells","Damond Eells","Emma Eells","Lucy Eells","Dana Eells","Jack Eells","Eric Eells","Tonya Eells","Erin Eells","Crystal Eells","Helen Eells","Cora-Jane Eells","Jacob Eells","Julia Eells","Caleb Eells","Madilyn Eells","Jaren Eells","Savannah Eells","Jaycee Eells","Maisy Eells","Emmy Eells","Jason Eells","Jessica Eells","Kay Eells","Kerry Eells","Terri Eells","Lee Eells","Lisa Eells","Marina Eells","Lila Eells","Loren Eells","Cassie Eells","Cody Eells","Paisley Eells","Lynn Eells","Jennifer Eells","Eve Eells","Boone Eells","Greta Eells","Parker Eells","Josie Eells","Bailey Eells","Jordyn Eells","Rayna Eells","Reese Eells","Ellie Eells","Joseph Eells","Jesse Eells","Russ Eells","Jill Eells","Ryder Eells","Halle Eells","Navy Eells","Trevor Eells","Bette Ann Fraser","Drew Fraser","Shannon Fraser","Max Smith","Mason Fraser","Elise Fraser","Violet Fraser","Aiden Fraser","Gavin Fullington","Athena Fullington","Maddox Fullington","Kane Fullington","Danielle Fullington","Dean Fullington","Rod Fullington","Laura Fullington","Adam Hansen","Marissa Hansen","Jack Hansen","Quinn Hansen","Gabe Hansen","August Hansen","Sydney Hansen","Keith Hansen","Carl Hansen","Susan Hansen","Chad Hansen","Valarie Hansen","Damon Hansen","Abby Hansen","Kent Hansen","Jenna Hansen","Aiden Hansen","Denver Hansen","Lana Hansen","Derek Hansen","Tamara Hansen","Eric Hansen","Jodi Hansen","Tyson Hansen","Avery Hansen","Graham Hansen","Grant Hansen","Kathrin Hansen","Isaac Hansen","Ashley Hansen","Jacob Hansen","Cheyann Hansen","Jayne Hansen","John Hansen","Allyson Hansen","Zachary Hansen","Bryant Hansen","Kris Hansen","Kristi Hansen","Mark Hansen","Jan Hansen","Terri Hansen","Russell Hayden","Vanessa Hayden","Mya Hayden","Lucy Hayden","Lyla Hayden","Colleen Healy","Douglas Healy","Andrea Healy","Ezra Healy","Joy Hedge","Adam Heimbigner","Staci Heimbigner","Clara Heimbigner","Jake Heimbigner","Brittney Heimbigner","Emmett Heimbigner","Heidi Heimbigner","John Heimbigner","Lamont Heimbigner","Lisa Heimbigner","Oliver Heimbigner","Chelsey Heimbigner","Shailie Heimbigner","Royce Heimbigner","Katelyn Heimbigner","Victor Heimbigner","Sharisse Heimbigner","Wyatt Heimbigner","Dale Hickman","Shannon Hickman","Dale Hickman Jr.","Juniper Hickman","Darrel Hickman","Anne-Marie Hickman","Sophie Hickman","Doris Hickman","Doug Hickman","Kelli Hickman","John Hickman","Savanna Hickman","Beverly Hickman","Cecelia Hickman","Lee Hickman","Erin Hickman","Riley Hickman","Bella Hickman","Cali Hickman","Ross Hickman","Mirian Hickman","Forrest Hickman","Estelle Hickman","Cleo Hickman","Russ Hickman","Christine Hickman","Kara Hickman","Lola Hickman","Rusty Hickman","Arthur Hickman","Tanya Hickman","Tye Hickman","Ashley Hickman","Harvey Hickman","Margaret Hickman","Theodore Hickman","Martin Hickman","Beatrice Hickman","Darwin Ingersoll","Darla Ingersoll","Jordan Ingersoll","Marie Ingersoll","Blair Ingersoll","Kate Ingersoll","Marlene Ingersoll","Collin Johnston","Asha Johnston","River Johnston","Rosie Johnston","Linda Johnston","Loretta Johnston","Scott Johnston","Karen Johnston","Todd Johnston","Kelli Johnston","Braxton Keith","Jacqueline Keith","Mackenzie Keith","Cody Keith","Vanessa Keith","Duke Keith","Cooper Keith","Kacie Keith","Dylan Keith","Tessa Keith","Jay Keith","Katrina Keith","Roman Keith","Jennifer Keith","Kirk Keith","Nicole Keith","Lavona Keith","Lee Keith","Makenna Keith","Everett Keith","Jonah Keith","Melanie Keith","Michelle Keith","Neil Keith","Ashley Keith","Hayden Keith","Randy Keith","Monica Keith","Riley Keith","Hannah Keith","Anderson Keith","Willow Keith","Ross Keith","Dusti Keith","Russell Keith","Misti Keith","Ryan Keith","Lauren Keith","Graham Keith","Seth Keith","Casey Keith","Steven Keith","Bethany Keith","Brynn Keith","Gus Keith","Teena Keith","Tyler Keith","Valerie Keith","Warner Keith","Lewis Keith","Vint Keith","Karmen Keith","Warren Keith","Avery Keith","Dan Kelley","Shanon Kelley","Hank Kelley","Gayle Kelley","Addie Kelley","Everly Kelley","Mike Kelley","Tonya Kelley","Tyson Kelley","Laurel Kelley","Jacalyn Kelley","Lachlan Kelley","Brian King","April King","Jesse King","Adell King","Camille King","Mason King","Joshua King","Laura King","Michael King","Katherine King","Wyatt King","Loren King","Livvy King","Daniel King","Reid King","Samantha King","Sandra King","Lawanna Lane","Rebecca Lane","Todd Larkin","Michelle Larkin","Sam Larkin","Tori Lee","Rylan Lee","Isabel Lee","Glen Mitchell","Karina Mitchell","Wes Mitchell","Avery Mitchell","Grant Mitchell","Melissa Mitchell","Joshua Mitchell","Cherine Mitchell","Mike Mitchell","Kathy Mitchell","Nick Mitchell","Sara Mitchell","Ethan Mitchell","Layla Mitchell","Samuel Mitchell","Parker Mitchell","Merry-Kate Mitchell","Paul Mitchell","Morgan Mitchell","Miles Mitchell","Desmond Mitchell","Travis Mitchell","Sarah Mitchell","Evelyn Mitchell","Wade Mitchell","Lainey Mitchell","Naomi Mitchell","Finnegan Mitchell","Bodie Mitchell","Wesley Mitchell","Rhiannon Mitchell","Ellanor Mitchell","Brad Moore","Katie Moore","Kaleb Moore","Dylan Moore","Anastasia Moore","Leon Moore","Brett Moore","Nate Moore","Maile Moore","Skye Moore","Dakota Moore","Richard Moore","Karianne Moore","Brad Morris","Shawna Morris","Brandon Morris","Alyssa Morris","Colton Morris","Karlee Morris","Miller Morris","Ford Morris","Duane Morris","Gabe Morris","Daisy Morris","Janet Morris","Joe Morris","Kandis Morris","Kurt Morris","Emily Morris","Brianna Morris","Leah Morris","Caleb Morris","Levi Morris","Jillian Morris","Kinley Morris","Breea Morris","Briley Morris","Braden Mouser","Abbagail Mouser","Debbie Mouser","Jeremy Mouser","Kenya Mouser","Patty Mouser","Wyatt Mouser","Alexis Mouser","Roman Mouser","Jade Mouser","Desirae Mouser","Mia Mouser","Daniel McDowell","Reagan McDowell","Gus McDowell","Victoria McDowell","August McDowell","Dallas McDowell","Joe McDowell","Jessie McDowell","Jayden McDowell","Luke McDowell","Kate McDowell","Randy McDowell","Tim McDowell","Marcia McDowell","Shawn McIntyre","Rebecca McIntyre","John McLoud","Kennedy McLoud","Penny McLoud","Sonja Nichols","Jacob Painter","Amy Painter","Macy Painter","Jayce Painter","Pauline Painter","Pearl Painter","West Painter","Rick Painter","Dena Painter","Adam Pedracini","Ellen Pedracini","Jacob Pedracini","Chuck Pedracini","Dawn Pedracini","Thad Pedracini","Natalie Pedracini","Faye Phillips","Paul Phillips","Gretchen Phillips","Jason Points","Kristine Points","Lezlie Points","Linn Points","Allie Points","Landon Points","Tye Points","Brielle Points","Aaron Porter","Makenzie Porter","Treyce Porter","Anna Porter","Lily Porter","Audra Porter","Ethan Porter","Lauren Porter","Evalyn Porter","Jayson Porter","Lisa Porter","Jess Porter","Kaitlyn Porter","Benjamin Porter","Judy Porter","Lance Porter","Julie Porter","Lane Porter","Leslie Porter","Ryan Porter","Deena Porter","June Porter","Ruby Porter","Elsie Porter","Blair Rainbolt","Linda Rainbolt","Bonnie Rainbolt","Kyle Rainbolt","Kendall Rainbolt","Clay Rippey","Danielle Rippey","Greyson Rippey","Skyler Rippey","Emmett Rippey","Morgan Rippey","Collin Rippey","Nicole Rippey","Bindi Rippey","Aurora Rippey","Dixon Rippey","Dirk Rosenberry","Ashton Rosenberry","Nolan Rosenberry","Gideon Rosenberry","Deacon Rosenberry","Warren Rosenberry","Rick Rosenberry","Kayleen Rosenberry","Freddie Rosenberry","Donna Rosenberry","Wade Rosenberry","Jodie Rosenberry","Aaron Rutherford","Anna Rutherford","Belle Rutherford","Jane Rutherford","Buck Rutherford","Jocelyn Rutherford","Logan Rutherford","Colby Rutherford","Bridgette Rutherford","Shawn Rutherford","Lindsey Rutherford","Henrik Rutherford","Mary Rutherford","Troy Rutherford","Francie Rutherford","William Rutherford","Wanda Rutherford","Donovan Saxe","Jon Saxe","Rhea Saxe","Christopher Saxe","Melody Saxe","Joni Sayre","Koby Sayre","Josie Sayre","Kya Sayre","Kris Sayre","Lisa Sayre","Kyle Sayre","Tara Sayre","Linn Sayre","Kim Sayre","Nate Sayre","Nicole Sayre","Chloe Sayre","Gracie Sayre","Opal Sayre","Stacie Sayre","Davis Sayre","Dawson Sayre","James Sayre","George Sayre","Henry Sayre","Andrew Sevy","Elizabeth Sevy","Rosalie Sevy","Charlotte Sevy","Allison Sevy","Daniel Sevy","Raelynn Sevy","Royce Sevy","Adam Sevy","Michael Sevy","Jay Sevy","Debbie Sevy","Lee Sevy","Leanne Sevy","Eric Sevy","Peg Sevy","Tye Sevy","Karen Sevy","Zachary Sevy","Russell Sevy","Grace Sevy","Aaron Shaw","Melissa Shaw","Dahlia Shaw","Linnaea Shaw","Azalea Shaw","Jamey Shaw","Marcie Shaw","Marcia Shaw","Nadine Shaw","Payton Shaw","Ariel Shaw","Scarlett Shaw","Derek Silva","Miranda Silva","Dean Silva","Rob Silva","Heather Silva","Allen Smith","Amy Smith","William Smith","Alyssa Smith","Angie Smith","Brad Smith","Shayna Smith","Gia Smith","Carson Smith","Casey Smith","Austin Smith","Avery Smith","Clark Smith","Dreanne Smith","Clint Smith","Elizabeth Smith","Corey Smith","Gretchen Smith","Ellie Smith","Cortney Smith","Nolan Smith","Damond Smith","Marie Smith","Denny Smith","Debbie Smith","Garrett Smith","Leigh Smith","Gary Smith","Kim Smith","Jay Smith","Dionne Smith","Jeff Smith","Amanda Smith","Jeffrey Smith","Daisy Smith","Karey Smith","Dustin Smith","Kristine Smith","Emery Smith","Holland Smith","Michael Smith","Kelly Smith","Alyse Smith","Phyllis Smith","Rick Smith","Raquel Smith","Addison Smith","Lux Smith","Robin Smith","Ryan Smith","Bobbi-Jo Smith","Kaitlyn Smith","Kylie Smith","Shallon Smith","Lacey Smith","Seth Smith","Stewart Smith","Kathleen Smith","Susan Smith","Teresa Smith","Trevor Smith","Jessica Smith","Olivia Smith","Declan Smith","Wendy Smith","Wynn Smith","Shelly Smith","Cal Swan","Annette Swan","Guy Swan","Eric Swan","Kathryn Swan","Hudson Swan","Deacon Swan","Ethan Ulry","Corryn Ulry","Anne Ulry","Rusty Ulry","Katie Ulry","Dallas Ulry","Taylor Ulry","Anndraya Ulry","Zane Ulry","Alexander Ulry","Brandi Vitek","Nick Vitek","Jessica Vitek","Ava Vitek","Miles Vitek","Hayes Vitek","Jayden Wallace","Olivia Wallace","Kurt Wallace","Desirae Wallace","Ryan Wallace","Blake Wallace","Anthony Webb","Meagan Webb","Jaxon Webb","Jack Webb","Kevin Webb","Wendy Webb","James Webb","Garrett White","Janette White","Jacob White","Lynette White","Marilyn White","Ray White","Nicole White","Lexy White","Emma White","Mary White","Russell White","Penny White","Charley Wingerd","Mackenzie Wingerd","Camila Wingerd","Hazel Wingerd","Harv Wingerd","Judy Wingerd","Logan Wingerd","Paige Wingerd","Morgan Wingerd","Alex Wingerd","Maverick Wingerd","Owen Wingerd","Wyatt Wingerd","Ted Wingerd","Aaron Worthington","Carla Worthington","Brent Worthington","Raylene Worthington","Charlotte Worthington","Stella Worthington","Guy Worthington","Julie Worthington","Nicholas Worthington","Victoria Worthington","Noelle Worthington","Sydney Worthington","Barrett Worthington","Zachary Worthington","Shyanne Worthington","Sophia Worthington","Cassidy Worthington","Leon Wright","Monica Wright","Colin Wright","Jane Wright","Blake Wyland","Lynne Wyland","Vincent Wyland","Rocky Wyland","Boone Wyland","Sue Wyland","Paul Wyland","Cheri Wyland","Tim Wyland","Rebecca Wyland","Alayna Wyland","Daphne Wyland","Brady Zirkle","Grace Zirkle","Ben Zirkle","Bree Zirkle","Cody Zirkle","Byron Zirkle","Debra Zirkle","Dalton Zirkle","Emily Zirkle","Conner Zirkle","Macy Zirkle","Darek Zirkle","Dani-Lyn Zirkle","Tessa Zirkle","Mona Zirkle","Pat Zirkle","Tyson Zirkle","Gracie Zirkle","Shiloh Zirkle","Vickie Zirkle"];
+const $=s=>document.querySelector(s);
+const fams=[...new Set(NAMES.map(n=>n.replace(/ Jr\.$/,'').split(' ').pop()))].sort();
+$('#fam').innerHTML+=fams.map(f=>{const c=NAMES.filter(n=>n.replace(/ Jr\.$/,'').endsWith(' '+f)).length;return `<option value="${f}">${f} family (${c})</option>`}).join('');
+let secs=60,deck=[],idx=0,log=[],tLeft=0,tick=null,busy=false,used=new Set();
+try{used=new Set(JSON.parse(localStorage.getItem('hu-used')||'[]'))}catch(e){}
+const save=()=>{try{localStorage.setItem('hu-used',JSON.stringify([...used]))}catch(e){}};
+const pool=()=>{const f=$('#fam').value;return f?NAMES.filter(n=>n.replace(/ Jr\.$/,'').endsWith(' '+f)):NAMES};
+const upd=()=>{const p=pool();const left=p.filter(n=>!used.has(n)).length;$('#count').textContent=`${p.length} names in this deck · ${left} not played yet`};
+$('#fam').onchange=upd;upd();
+document.querySelectorAll('#len button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#len button').forEach(x=>x.setAttribute('aria-pressed',x===b));secs=+b.dataset.s});
+const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function begin(){
+  const p=pool();let fresh=p.filter(n=>!used.has(n));
+  if(fresh.length<10){p.forEach(n=>used.delete(n));fresh=p.slice();save()}
+  deck=shuffle(fresh);idx=0;log=[];
+  try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}
+  show('ready');let c=3;$('#cd').textContent=c;
+  const cd=setInterval(()=>{c--;if(c>0){$('#cd').textContent=c}else{clearInterval(cd);play()}},800);
+}
+function play(){
+  show('play');tLeft=secs;$('#timer').textContent=tLeft;$('#timer').classList.remove('low');$('#pts').textContent=0;next();
+  tick=setInterval(()=>{tLeft--;$('#timer').textContent=tLeft;if(tLeft<=10)$('#timer').classList.add('low');if(tLeft<=0)end()},1000);
+}
+function next(){if(idx>=deck.length){deck=shuffle(pool().slice());idx=0}$('#word').textContent=deck[idx]}
+function mark(ok){
+  if(busy||!$('#play').classList.contains('on'))return;busy=true;
+  const n=deck[idx++];log.push([n,ok]);used.add(n);save();
+  $('#pts').textContent=log.filter(x=>x[1]).length;
+  $('#play').classList.add(ok?'hit':'skip');$('#word').textContent=ok?'Correct!':'Pass';
+  try{navigator.vibrate?.(ok?60:[30,40,30])}catch(e){}
+  setTimeout(()=>{$('#play').classList.remove('hit','skip');busy=false;if(tLeft>0)next()},550);
+}
+function end(){
+  clearInterval(tick);tick=null;
+  try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
+  const pts=log.filter(x=>x[1]).length;$('#final').textContent=pts;
+  const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  $('#res').innerHTML=log.length?log.map(([n,ok])=>`<li class="${ok?'y':'n'}"><span>${esc(n)}</span><span>${ok?'Got it':'Passed'}</span></li>`).join(''):'<li><span>No cards played</span></li>';
+  show('done');upd();
+}
+/* Tilt: z-component of "up" in device frame = cos(beta)*cos(gamma).
+   Phone upright on forehead ≈ 0; screen toward floor → -1 (correct); toward ceiling → +1 (pass). */
+let tiltOn=false,armed=true,lastSensor=0;
+function onOri(e){
+  if(e.beta==null||e.gamma==null)return;lastSensor=Date.now();
+  if(!tiltOn&&$('#tiltSt'))$('#tiltSt').textContent='Tilt is on: tip forward for correct, back to pass';tiltOn=true;
+  if(!$('#play').classList.contains('on')||busy)return;
+  const r=Math.PI/180,z=Math.cos(e.beta*r)*Math.cos(e.gamma*r);
+  if(!armed){if(Math.abs(z)<.3)armed=true;return}
+  if(z<-.6){armed=false;mark(true)}else if(z>.6){armed=false;mark(false)}
+}
+async function enableTilt(){
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted'){$('#tiltSt').textContent='Motion access denied: using taps';return}
+    }
+    window.addEventListener('deviceorientation',onOri);
+    setTimeout(()=>{if(!lastSensor)$('#tiltSt').textContent='Tilt not available here: using taps'},1500);
+  }catch(e){$('#tiltSt').textContent='Tilt not available here: using taps'}
+}
+if(!window.isSecureContext)$('#tiltSt').textContent='Tilt needs an https link: using taps';
+else if(typeof DeviceOrientationEvent==='undefined'||typeof DeviceOrientationEvent.requestPermission!=='function')enableTilt();
+const origBegin=begin;
+const startRound=async()=>{if(!tiltOn&&window.isSecureContext)await enableTilt();armed=false;origBegin()};
+$('#start').onclick=startRound;$('#again').onclick=startRound;$('#menu').onclick=()=>show('setup');
+$('#hitBtn').onclick=()=>mark(true);$('#passBtn').onclick=()=>mark(false);
+$('#quit').onclick=e=>{e.stopPropagation();end()};
+document.addEventListener('keydown',e=>{if(!$('#play').classList.contains('on'))return;
+  if(e.key==='ArrowDown'||e.key===' '||e.key==='Enter'){e.preventDefault();mark(true)}
+  else if(e.key==='ArrowUp'||e.key==='Backspace'){e.preventDefault();mark(false)}
+  else if(e.key==='Escape')end()});
+}
+</script>
+</body></html>
