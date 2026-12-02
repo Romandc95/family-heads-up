@@ -129,7 +129,25 @@ if(ios&&!standalone&&window.top===window)$('#a2hs').hidden=false;
 document.querySelectorAll('#len button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#len button').forEach(x=>x.setAttribute('aria-pressed',x===b));secs=+b.dataset.s});
 const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+/* Sound: unlocked on the Start tap (iPhone needs a tap first) */
+let ac=null;
+function unlockAudio(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume();
+    const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0)}catch(e){ac=null}
+}
+function tone(freq,dur,type,vol,at=0){
+  if(!ac)return;try{
+  const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);
+  g.gain.setValueAtTime(vol,t+dur-.03);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}
+}
+const beep=f=>tone(f,.12,'sine',.5);
+const buzzer=()=>{tone(150,1.1,'sawtooth',.45);tone(156,1.1,'square',.25)};
 function begin(){
+  unlockAudio();
   const p=pool();let fresh=p.filter(n=>!used.has(n));
   if(fresh.length<10){p.forEach(n=>used.delete(n));fresh=p.slice();save()}
   deck=shuffle(fresh);idx=0;log=[];
@@ -139,7 +157,10 @@ function begin(){
 }
 function play(){
   show('play');tLeft=secs;$('#timer').textContent=tLeft;$('#timer').classList.remove('low');$('#pts').textContent=0;next();
-  tick=setInterval(()=>{tLeft--;$('#timer').textContent=tLeft;if(tLeft<=10)$('#timer').classList.add('low');if(tLeft<=0)end()},1000);
+  tick=setInterval(()=>{tLeft--;$('#timer').textContent=tLeft;
+    if(tLeft<=15)$('#timer').classList.add('low');
+    if(tLeft<=0){buzzer();end()}else if(tLeft<=15)beep(tLeft<=5?1320:880);
+  },1000);
 }
 function next(){if(idx>=deck.length){deck=shuffle(pool().slice());idx=0}$('#word').textContent=deck[idx]}
 function mark(ok){
@@ -181,7 +202,7 @@ async function enableTilt(){
 if(!window.isSecureContext)$('#tiltSt').textContent='Tilt needs an https link: using taps';
 else if(typeof DeviceOrientationEvent==='undefined'||typeof DeviceOrientationEvent.requestPermission!=='function')enableTilt();
 const origBegin=begin;
-const startRound=async()=>{if(!tiltOn&&window.isSecureContext)await enableTilt();armed=false;origBegin()};
+const startRound=async()=>{unlockAudio();if(!tiltOn&&window.isSecureContext)await enableTilt();armed=false;origBegin()};
 $('#start').onclick=startRound;$('#again').onclick=startRound;$('#menu').onclick=()=>show('setup');
 $('#hitBtn').onclick=()=>mark(true);$('#passBtn').onclick=()=>mark(false);
 $('#quit').onclick=e=>{e.stopPropagation();end()};
