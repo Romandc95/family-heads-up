@@ -145,6 +145,8 @@ function tone(freq,dur,type,vol,at=0){
   o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}
 }
 const beep=f=>tone(f,.12,'sine',.5);
+const happy=()=>{tone(784,.09,'triangle',.45);tone(1047,.14,'triangle',.45,.09)};
+const go=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,i<3?.08:.25,'triangle',.45,i*.07))};
 const buzzer=()=>{tone(150,1.1,'sawtooth',.45);tone(156,1.1,'square',.25)};
 function begin(){
   unlockAudio();
@@ -152,8 +154,8 @@ function begin(){
   if(fresh.length<10){p.forEach(n=>used.delete(n));fresh=p.slice();save()}
   deck=shuffle(fresh);idx=0;log=[];
   try{document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape').catch(()=>{})).catch(()=>{})}catch(e){}
-  show('ready');let c=3;$('#cd').textContent=c;
-  const cd=setInterval(()=>{c--;if(c>0){$('#cd').textContent=c}else{clearInterval(cd);play()}},800);
+  show('ready');let c=3;$('#cd').textContent=c;happy();
+  const cd=setInterval(()=>{c--;if(c>0){$('#cd').textContent=c;happy()}else{clearInterval(cd);go();play()}},800);
 }
 function play(){
   show('play');tLeft=secs;$('#timer').textContent=tLeft;$('#timer').classList.remove('low');$('#pts').textContent=0;next();
